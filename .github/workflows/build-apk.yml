@@ -43,22 +43,41 @@ jobs:
         run: |
           python3 - <<'EOF'
           from pathlib import Path
-          import re
+          import os, re
 
           root = Path("source/eazy-ai-android")
-          for f in root.rglob("*.gradle.kts"):
-              s = f.read_text(encoding="utf-8")
-              s = s.replace("VERSION_1_8", "VERSION_17")
-              s = re.sub(r'jvmTarget\s*=\s*["\']1\.8["\']', 'jvmTarget = "17"', s)
-              s = re.sub(r'jvmTarget\.set\([^)]*\)', 'jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)', s)
-              s = re.sub(r'sourceCompatibility\s*=\s*JavaVersion\.VERSION_1_8', 'sourceCompatibility = JavaVersion.VERSION_17', s)
-              s = re.sub(r'targetCompatibility\s*=\s*JavaVersion\.VERSION_1_8', 'targetCompatibility = JavaVersion.VERSION_17', s)
-              f.write_text(s, encoding="utf-8")
+          java_home = os.environ.get("JAVA_HOME", "")
+
+          # 1. Forteaza JAVA_HOME in gradle.properties (daca exista sau il cream)
+          for props in list(root.rglob("gradle.properties")) + [root / "gradle.properties"]:
+              props.parent.mkdir(parents=True, exist_ok=True)
+              existing = props.read_text(encoding="utf-8") if props.exists() else ""
+              lines = [l for l in existing.splitlines() if not l.startswith("org.gradle.java.home=")]
+              if java_home:
+                  lines.append(f"org.gradle.java.home={java_home}")
+              props.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+          # 2. Inlocuieste referintele 1.8 / VERSION_1_8 in toate fisierele Gradle
+          patterns = [
+              (r"JavaVersion\.VERSION_1_8", "JavaVersion.VERSION_17"),
+              (r"VERSION_1_8", "VERSION_17"),
+              (r'jvmTarget\s*=\s*["\']1\.8["\']', 'jvmTarget = "17"'),
+              (r'jvmTarget\s+["\']1\.8["\']', 'jvmTarget = "17"'),
+              (r'sourceCompatibility\s*=?\s*["\']?1\.8["\']?', 'sourceCompatibility = JavaVersion.VERSION_17'),
+              (r'targetCompatibility\s*=?\s*["\']?1\.8["\']?', 'targetCompatibility = JavaVersion.VERSION_17'),
+          ]
+
+          for ext in ("*.gradle", "*.gradle.kts"):
+              for f in root.rglob(ext):
+                  s = f.read_text(encoding="utf-8")
+                  for pat, rep in patterns:
+                      s = re.sub(pat, rep, s)
+                  f.write_text(s, encoding="utf-8")
           EOF
 
       - name: Build EAZY AI APK
         run: |
-          gradle -p source/eazy-ai-android assembleDebug
+          gradle -p source/eazy-ai-android assembleDebug --rerun-tasks
 
       - name: Upload EAZY AI APK
         uses: actions/upload-artifact@v4
