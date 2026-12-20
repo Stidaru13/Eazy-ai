@@ -4,9 +4,11 @@ name: Build EAZY AI APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'EAZY_AI_Android_Source.zip'
-      - '.github/workflows/build-apk.yml'
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -23,28 +25,28 @@ jobs:
           java-version: '17'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
 
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Extract project
+      - name: Install Android SDK packages
         run: |
-          mkdir source
-          unzip EAZY_AI_Android_Source.zip -d source
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Extract EAZY AI source
+        run: |
+          unzip -q EAZY_AI_Android_Source.zip -d source
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build Android APK
+      - name: Build EAZY AI APK
         run: |
-          cd source/eazy-ai-android
-          gradle --no-daemon assembleDebug
+          gradle -p source/eazy-ai-android assembleDebug
 
-      - name: Save APK
+      - name: Upload EAZY AI APK
         uses: actions/upload-artifact@v4
         with:
           name: EAZY-AI-debug-APK
           path: source/eazy-ai-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
