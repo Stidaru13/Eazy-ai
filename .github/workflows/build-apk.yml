@@ -1,4 +1,3 @@
-
 name: Build EAZY AI APK
 
 on:
@@ -40,24 +39,24 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Align JVM target to 17
+      - name: Force Java 17 in Gradle
         run: |
-          python3 - <<'EOF'
-          from pathlib import Path
-          import re
-
-          root = Path("source/eazy-ai-android")
-          for gradle_file in root.rglob("*.gradle.kts"):
-              text = gradle_file.read_text(encoding="utf-8")
-              text = text.replace("VERSION_1_8", "VERSION_17")
-              text = re.sub(r'jvmTarget\s*=\s*["\']1\.8["\']', 'jvmTarget = "17"', text)
-              text = re.sub(r'jvmTarget\.set\([^)]*\)', 'jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)', text)
-              gradle_file.write_text(text, encoding="utf-8")
+          mkdir -p ~/.gradle
+          cat > ~/.gradle/init.gradle <<'EOF'
+          allprojects {
+            tasks.withType(JavaCompile).configureEach {
+              sourceCompatibility = JavaVersion.VERSION_17.toString()
+              targetCompatibility = JavaVersion.VERSION_17.toString()
+            }
+            tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+              compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            }
+          }
           EOF
 
       - name: Build EAZY AI APK
         run: |
-          gradle -p source/eazy-ai-android assembleDebug
+          gradle -p source/eazy-ai-android --init-script ~/.gradle/init.gradle assembleDebug
 
       - name: Upload EAZY AI APK
         uses: actions/upload-artifact@v4
